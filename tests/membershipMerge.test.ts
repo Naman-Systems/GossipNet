@@ -5,8 +5,10 @@ import {
   type MembershipState,
 } from '../src/node/membershipList.js';
 
+const ADDR = { address: '127.0.0.1', port: 9000 };
+
 function entry(id: string, heartbeat: number, status: 'alive' | 'suspected' | 'dead' = 'alive') {
-  return { id, status, heartbeat, lastSeen: 0 };
+  return { id, status, heartbeat, lastSeen: 0, addr: ADDR };
 }
 
 describe('mergeMembership', () => {
@@ -17,16 +19,19 @@ describe('mergeMembership', () => {
     const merged = mergeMembership(local, incoming, 100);
 
     expect(merged.a).toEqual(entry('a', 1));
-    expect(merged.b).toEqual({ id: 'b', status: 'alive', heartbeat: 1, lastSeen: 100 });
+    expect(merged.b).toEqual({ id: 'b', status: 'alive', heartbeat: 1, lastSeen: 100, addr: ADDR });
   });
 
-  it('picks the entry with the higher heartbeat counter', () => {
+  it('picks the entry with the higher heartbeat counter, address included', () => {
     const local: MembershipState = { a: entry('a', 3) };
-    const incoming: MembershipState = { a: entry('a', 5, 'suspected') };
+    const otherAddr = { address: '10.0.0.5', port: 7000 };
+    const incoming: MembershipState = {
+      a: { id: 'a', status: 'suspected', heartbeat: 5, lastSeen: 0, addr: otherAddr },
+    };
 
     const merged = mergeMembership(local, incoming, 100);
 
-    expect(merged.a).toEqual({ id: 'a', status: 'suspected', heartbeat: 5, lastSeen: 100 });
+    expect(merged.a).toEqual({ id: 'a', status: 'suspected', heartbeat: 5, lastSeen: 100, addr: otherAddr });
   });
 
   it('keeps the local entry when the incoming heartbeat is lower', () => {
@@ -39,12 +44,14 @@ describe('mergeMembership', () => {
   });
 
   it('keeps the local entry untouched on a heartbeat tie', () => {
-    const local: MembershipState = { a: { id: 'a', status: 'alive', heartbeat: 5, lastSeen: 42 } };
+    const local: MembershipState = {
+      a: { id: 'a', status: 'alive', heartbeat: 5, lastSeen: 42, addr: ADDR },
+    };
     const incoming: MembershipState = { a: entry('a', 5, 'alive') };
 
     const merged = mergeMembership(local, incoming, 999);
 
-    expect(merged.a).toEqual({ id: 'a', status: 'alive', heartbeat: 5, lastSeen: 42 });
+    expect(merged.a).toEqual({ id: 'a', status: 'alive', heartbeat: 5, lastSeen: 42, addr: ADDR });
   });
 
   it('loses no information across a merge', () => {

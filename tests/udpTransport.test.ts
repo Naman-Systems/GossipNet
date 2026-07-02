@@ -11,7 +11,15 @@ describe('serialize/deserialize', () => {
   it('round-trips a gossip message', () => {
     const message: GossipMessage = {
       fromId: 'node-1',
-      membership: { 'node-1': { id: 'node-1', status: 'alive', heartbeat: 3, lastSeen: 123 } },
+      membership: {
+        'node-1': {
+          id: 'node-1',
+          status: 'alive',
+          heartbeat: 3,
+          lastSeen: 123,
+          addr: { address: '127.0.0.1', port: 9000 },
+        },
+      },
     };
 
     const result = deserializeGossipMessage(serializeGossipMessage(message));
@@ -42,7 +50,15 @@ describe('udp transport (real sockets on localhost)', () => {
 
     const message: GossipMessage = {
       fromId: 'node-a',
-      membership: { 'node-a': { id: 'node-a', status: 'alive', heartbeat: 1, lastSeen: 0 } },
+      membership: {
+        'node-a': {
+          id: 'node-a',
+          status: 'alive',
+          heartbeat: 1,
+          lastSeen: 0,
+          addr: { address: '127.0.0.1', port: 9000 },
+        },
+      },
     };
 
     await new Promise<void>((resolve) => {

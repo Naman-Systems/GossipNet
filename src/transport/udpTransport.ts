@@ -4,6 +4,8 @@ import type { MembershipState } from '../node/membershipList.js';
 export interface GossipMessage {
   fromId: string;
   membership: MembershipState;
+  /** true if this message is a direct reply to someone's gossip push, not a scheduled round */
+  isReply?: boolean;
 }
 
 export interface RemoteAddress {

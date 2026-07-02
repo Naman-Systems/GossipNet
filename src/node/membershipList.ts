@@ -1,11 +1,18 @@
 export type NodeStatus = 'alive' | 'suspected' | 'dead';
 
+export interface NodeAddress {
+  address: string;
+  port: number;
+}
+
 export interface MemberEntry {
   id: string;
   status: NodeStatus;
   heartbeat: number;
   /** local wall-clock time (ms) this entry was last updated, used by the failure detector */
   lastSeen: number;
+  /** where to reach this node -- carried along by gossip so peers can be discovered, not just named */
+  addr: NodeAddress;
 }
 
 export type MembershipState = Record<string, MemberEntry>;
@@ -19,10 +26,11 @@ export function withSelf(
   selfId: string,
   heartbeat: number,
   now: number,
+  addr: NodeAddress,
 ): MembershipState {
   return {
     ...state,
-    [selfId]: { id: selfId, status: 'alive', heartbeat, lastSeen: now },
+    [selfId]: { id: selfId, status: 'alive', heartbeat, lastSeen: now, addr },
   };
 }
 
@@ -49,6 +57,7 @@ export function mergeMembership(
         status: theirs.status,
         heartbeat: theirs.heartbeat,
         lastSeen: now,
+        addr: theirs.addr,
       };
     }
   }
