@@ -3,9 +3,10 @@ import { applyFailureDetector } from '../src/node/failureDetector.js';
 import type { MembershipState } from '../src/node/membershipList.js';
 
 const CONFIG = { suspectTimeoutMs: 1000, deadTimeoutMs: 3000 };
+const ADDR = { address: '127.0.0.1', port: 9000 };
 
 function stateAt(lastSeen: number, status: 'alive' | 'suspected' | 'dead' = 'alive'): MembershipState {
-  return { peer: { id: 'peer', status, heartbeat: 1, lastSeen } };
+  return { peer: { id: 'peer', status, heartbeat: 1, lastSeen, addr: ADDR } };
 }
 
 describe('applyFailureDetector', () => {
@@ -34,7 +35,9 @@ describe('applyFailureDetector', () => {
   });
 
   it('never marks self as suspected or dead', () => {
-    const state: MembershipState = { self: { id: 'self', status: 'alive', heartbeat: 1, lastSeen: 0 } };
+    const state: MembershipState = {
+      self: { id: 'self', status: 'alive', heartbeat: 1, lastSeen: 0, addr: ADDR },
+    };
     const result = applyFailureDetector(state, 'self', 100_000, CONFIG);
     expect(result.self.status).toBe('alive');
   });
