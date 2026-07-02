@@ -34,14 +34,18 @@ export function startVisualiser(options: VisualiserOptions): Visualiser {
     }
 
     for (const id of allKnownIds) {
-      const knownAlive = nodes.filter((n) => n.getMembership()[id]?.status === 'alive').length;
-      const joined = tracker.observe(round, id, 'joined', knownAlive, nodes.length);
+      // a node can't observe news about itself -- a dead node never reports its
+      // own death -- so its convergence audience is everyone else
+      const observers = nodes.filter((n) => n.id !== id);
+
+      const knownAlive = observers.filter((n) => n.getMembership()[id]?.status === 'alive').length;
+      const joined = tracker.observe(round, id, 'joined', knownAlive, observers.length);
       if (joined) {
         eventLog.push(`${joined.nodeId} joined, known by all after ${joined.convergedAtRound - joined.firstSeenRound} rounds`);
       }
 
-      const knownDead = nodes.filter((n) => n.getMembership()[id]?.status === 'dead').length;
-      const died = tracker.observe(round, id, 'died', knownDead, nodes.length);
+      const knownDead = observers.filter((n) => n.getMembership()[id]?.status === 'dead').length;
+      const died = tracker.observe(round, id, 'died', knownDead, observers.length);
       if (died) {
         eventLog.push(`${died.nodeId} died, known by all after ${died.convergedAtRound - died.firstSeenRound} rounds`);
       }
