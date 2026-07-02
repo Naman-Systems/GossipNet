@@ -1,0 +1,61 @@
+export type NodeStatus = 'alive' | 'suspected' | 'dead';
+
+export interface MemberEntry {
+  id: string;
+  status: NodeStatus;
+  heartbeat: number;
+  /** local wall-clock time (ms) this entry was last updated, used by the failure detector */
+  lastSeen: number;
+}
+
+export type MembershipState = Record<string, MemberEntry>;
+
+export function createEmptyMembership(): MembershipState {
+  return {};
+}
+
+export function withSelf(
+  state: MembershipState,
+  selfId: string,
+  heartbeat: number,
+  now: number,
+): MembershipState {
+  return {
+    ...state,
+    [selfId]: { id: selfId, status: 'alive', heartbeat, lastSeen: now },
+  };
+}
+
+/**
+ * Merge two membership views into one. For every node id, whichever entry
+ * carries the higher heartbeat counter wins outright (status included) --
+ * a higher heartbeat is always fresher information. Ties keep the local
+ * entry untouched, which is what makes merging idempotent.
+ */
+export function mergeMembership(
+  local: MembershipState,
+  incoming: MembershipState,
+  now: number = Date.now(),
+): MembershipState {
+  const merged: MembershipState = { ...local };
+
+  for (const id of Object.keys(incoming)) {
+    const theirs = incoming[id];
+    const ours = merged[id];
+
+    if (!ours || theirs.heartbeat > ours.heartbeat) {
+      merged[id] = {
+        id: theirs.id,
+        status: theirs.status,
+        heartbeat: theirs.heartbeat,
+        lastSeen: now,
+      };
+    }
+  }
+
+  return merged;
+}
+
+export function toEntryList(state: MembershipState): MemberEntry[] {
+  return Object.values(state);
+}
