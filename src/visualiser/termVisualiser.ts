@@ -1,0 +1,90 @@
+import type { GossipNode } from '../node/gossipNode.js';
+import { createConvergenceTracker } from './convergenceTracker.js';
+
+const DEFAULT_REDRAW_INTERVAL_MS = 250;
+const MAX_EVENT_LOG_LINES = 6;
+
+export interface VisualiserOptions {
+  nodes: GossipNode[];
+  gossipIntervalMs: number;
+  redrawIntervalMs?: number;
+}
+
+export interface Visualiser {
+  stop(): void;
+}
+
+const CLEAR_SCREEN = '\x1b[2J\x1b[H';
+
+export function startVisualiser(options: VisualiserOptions): Visualiser {
+  const { nodes, gossipIntervalMs } = options;
+  const redrawIntervalMs = options.redrawIntervalMs ?? DEFAULT_REDRAW_INTERVAL_MS;
+  const tracker = createConvergenceTracker();
+  const eventLog: string[] = [];
+  const startedAt = Date.now();
+
+  function currentRound(): number {
+    return Math.floor((Date.now() - startedAt) / gossipIntervalMs);
+  }
+
+  function trackConvergence(round: number): void {
+    const allKnownIds = new Set<string>();
+    for (const node of nodes) {
+      for (const id of Object.keys(node.getMembership())) allKnownIds.add(id);
+    }
+
+    for (const id of allKnownIds) {
+      const knownAlive = nodes.filter((n) => n.getMembership()[id]?.status === 'alive').length;
+      const joined = tracker.observe(round, id, 'joined', knownAlive, nodes.length);
+      if (joined) {
+        eventLog.push(`${joined.nodeId} joined, known by all after ${joined.convergedAtRound - joined.firstSeenRound} rounds`);
+      }
+
+      const knownDead = nodes.filter((n) => n.getMembership()[id]?.status === 'dead').length;
+      const died = tracker.observe(round, id, 'died', knownDead, nodes.length);
+      if (died) {
+        eventLog.push(`${died.nodeId} died, known by all after ${died.convergedAtRound - died.firstSeenRound} rounds`);
+      }
+    }
+  }
+
+  function renderMembershipTable(viewer: GossipNode): string[] {
+    const members = Object.values(viewer.getMembership()).sort((a, b) => a.id.localeCompare(b.id));
+
+    const lines = [`node id       status      heartbeat  last seen`];
+    for (const m of members) {
+      const lastSeen = new Date(m.lastSeen).toLocaleTimeString();
+      lines.push(`${m.id.padEnd(13)} ${m.status.padEnd(11)} ${String(m.heartbeat).padEnd(10)} ${lastSeen}`);
+    }
+    return lines;
+  }
+
+  function render(): void {
+    const round = currentRound();
+    trackConvergence(round);
+
+    const viewer = nodes[0];
+    const lines: string[] = [];
+    lines.push(`GossipNet -- round ~${round} (view: ${viewer.id})`);
+    lines.push('');
+    lines.push(...renderMembershipTable(viewer));
+    lines.push('');
+    lines.push('convergence events:');
+    const recent = eventLog.slice(-MAX_EVENT_LOG_LINES);
+    if (recent.length === 0) {
+      lines.push('  (none yet)');
+    } else {
+      for (const line of recent) lines.push(`  ${line}`);
+    }
+
+    process.stdout.write(CLEAR_SCREEN + lines.join('\n') + '\n');
+  }
+
+  const timer = setInterval(render, redrawIntervalMs);
+
+  return {
+    stop() {
+      clearInterval(timer);
+    },
+  };
+}
