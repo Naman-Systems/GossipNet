@@ -1,3 +1,4 @@
+// Unit tests for convergence-round measurement and event de-duplication.
 import { describe, expect, it } from 'vitest';
 import { createConvergenceTracker } from '../src/visualiser/convergenceTracker.js';
 

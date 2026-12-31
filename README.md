@@ -1,45 +1,67 @@
 # GossipNet
 
-> A small, self-contained simulation of the [gossip protocol](https://en.wikipedia.org/wiki/Gossip_protocol)
-> for node discovery and failure detection — with a live terminal visualiser so
-> you can watch a cluster converge in real time.
+![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Transport](https://img.shields.io/badge/Transport-UDP%20(dgram)-005571)
+![TUI](https://img.shields.io/badge/Visualiser-Raw%20ANSI-black)
 
-Each node periodically shares what it knows about the cluster with a couple of
-random peers. Over a few rounds the whole cluster converges on the same view:
-new nodes get discovered without any central registry, and failed nodes get
-marked suspected then dead once their heartbeats go stale. Nodes are in-process
-actors talking over real UDP on localhost.
+> A small, self-contained simulation of the [gossip protocol](https://en.wikipedia.org/wiki/Gossip_protocol) for node discovery and failure detection — with a live terminal visualiser so you can watch a cluster converge in real time.
 
-Built in TypeScript on Node. No database, no external services — clone, install,
-run.
+Each node periodically shares what it knows about the cluster with a few random peers over **real UDP on localhost**. Over a handful of rounds, the entire cluster converges on the same view: new nodes are discovered without a central registry, and failed nodes transition from `alive → suspected → dead` once their heartbeats go stale.
+
+No databases, no Docker, no external services — just clone, install, and run.
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [How It Works](#how-it-works)
+  - [Membership State](#membership-state)
+  - [A Gossip Round](#a-gossip-round)
+  - [The Merge Rule](#the-merge-rule)
+  - [Failure Detection](#failure-detection)
+  - [Convergence Tracking](#convergence-tracking)
+- [Project Layout](#project-layout)
+- [Design Notes & Trade-offs](#design-notes--trade-offs)
+
+---
 
 ## Features
 
-- **Eventually-consistent membership** via a pure, exhaustively-tested merge
-  function (higher heartbeat wins).
-- **Automatic node discovery** — new nodes bootstrap off a seed and word spreads
-  by gossip; no central registry.
-- **SWIM-style failure detection** — `alive → suspected → dead`, decentralised,
-  with recovery if a node comes back before the dead threshold.
-- **Convergence tracking** — reports how many rounds it took for a join or a
-  death to reach every node (stays ~log N for a good fanout).
-- **Live terminal visualiser** — redraws the membership table and event log a
-  few times a second using raw ANSI, no TUI dependency.
-- **Fully configurable** — cluster size, fanout, gossip interval, and failure
-  thresholds are all environment variables.
+- **Eventually-consistent membership** — Powered by a pure, exhaustively tested merge function (*higher heartbeat wins*).
+- **Automatic node discovery** — New nodes bootstrap off a seed node and spread across the cluster via gossip; no central registry required.
+- **SWIM-style failure detection** — Decentralised `alive → suspected → dead` lifecycle with automatic recovery if a node reports back before the dead threshold.
+- **Convergence tracking** — Measures and logs how many rounds it takes for a join or death to reach every node (stays ~$\log N$ with a good fanout).
+- **Live terminal visualiser** — Redraws the membership table and event log several times a second using raw ANSI escape codes (zero TUI dependencies).
+- **Fully configurable** — Cluster size, fanout, gossip interval, and failure thresholds are all tunable via environment variables.
 
-## Quick start
+---
+## Start here
+
+New to the project? Read and use the code in this order:
+
+1. Run `npm install` to install the development tools.
+2. Run `npm run cluster` to start the demo and see the full runtime behavior.
+3. Read [src/cli.ts](src/cli.ts) to see how the cluster and demo are assembled.
+4. Read [src/node/gossipNode.ts](src/node/gossipNode.ts) to follow one gossip round.
+5. Read [src/node/membershipList.ts](src/node/membershipList.ts) to understand information merging.
+6. Read [src/node/failureDetector.ts](src/node/failureDetector.ts) for status transitions.
+7. Read [src/transport/udpTransport.ts](src/transport/udpTransport.ts) for network encoding and delivery.
+8. Read [src/visualiser/termVisualiser.ts](src/visualiser/termVisualiser.ts) and [src/visualiser/convergenceTracker.ts](src/visualiser/convergenceTracker.ts) for display and measurements.
+9. Run `npm test` to verify behavior and `npm run build` to compile `src` into `dist`.
+## Quick Start
 
 ```bash
 npm install
-npm run cluster     # 10-node cluster with the live visualiser
+npm run cluster     # Starts a 10-node cluster with the live visualiser
 ```
 
-After a few seconds an extra node joins, then one node is killed — watch it go
-`alive → suspected → dead` while the convergence log reports how many rounds each
-piece of news took to reach everyone:
+After a few seconds, an extra node joins and another is killed — watch the status transition (`alive → suspected → dead`) while the convergence log tracks propagation time:
 
-```
+```text
 GossipNet -- round ~34 (view: node-0)
 
 node id       status      heartbeat  last seen
@@ -54,41 +76,61 @@ convergence events:
   node-5 died, known by all after 1 rounds
 ```
 
-Press `Ctrl+C` to stop. Everything is tunable through env vars:
+Press `Ctrl+C` to stop.
+
+### Useful Scripts
 
 ```bash
-GOSSIP_NODES=6 GOSSIP_FANOUT=3 GOSSIP_INTERVAL_MS=200 \
-GOSSIP_SUSPECT_TIMEOUT_MS=1500 GOSSIP_DEAD_TIMEOUT_MS=3500 npm run cluster
+npm test        # Run the test suite
+npm run build   # Compile TypeScript to dist/
 ```
 
-Full install, config, and troubleshooting details are in **[SETUP.md](SETUP.md)**.
+> Full install, configuration, and troubleshooting details are available in **[SETUP.md](SETUP.md)**.
+
+---
+
+## Configuration
+
+Tune the simulation on the fly using environment variables:
 
 ```bash
-npm test        # run the test suite
-npm run build   # compile to dist/
+GOSSIP_NODES=6 \
+GOSSIP_FANOUT=3 \
+GOSSIP_INTERVAL_MS=200 \
+GOSSIP_SUSPECT_TIMEOUT_MS=1500 \
+GOSSIP_DEAD_TIMEOUT_MS=3500 \
+npm run cluster
 ```
 
-## How it works
+| Environment Variable | Purpose |
+| :--- | :--- |
+| `GOSSIP_NODES` | Total number of nodes in the cluster |
+| `GOSSIP_FANOUT` | Number of random peers (`K`) contacted per round |
+| `GOSSIP_INTERVAL_MS` | Time between gossip rounds (ms) |
+| `GOSSIP_SUSPECT_TIMEOUT_MS` | Idle time before marking an `alive` node `suspected` (ms) |
+| `GOSSIP_DEAD_TIMEOUT_MS` | Idle time before marking a `suspected` node `dead` (ms) |
 
-### Membership state
+---
 
-Every node keeps a membership list — one entry per node it knows about:
+## How It Works
 
-```
-id          who this is
-status      alive | suspected | dead
-heartbeat   monotonic counter, bumped by the node itself each round
-lastSeen    local time we last got a fresher update for this node
-addr        where to actually reach it (so peers can be discovered, not just named)
-```
+### Membership State
 
-That whole list is what gets gossiped around.
+Every node maintains a local membership list with one entry per known peer. This entire list is what gets exchanged during gossip:
 
-### A gossip round
+| Field | Description |
+| :--- | :--- |
+| `id` | Unique node identifier |
+| `status` | `alive` \| `suspected` \| `dead` |
+| `heartbeat` | Monotonic counter incremented by the node itself each round |
+| `lastSeen` | Local timestamp of the last fresher update received for this node |
+| `addr` | Reachable UDP address (so peers can be discovered, not just named) |
 
-```
+### A Gossip Round
+
+```text
         ┌────────────────────────────────────────────┐
-        │  every GOSSIP_INTERVAL ms, each node does:  │
+        │  every GOSSIP_INTERVAL ms, each node does: │
         └────────────────────────────────────────────┘
                              │
              1. bump my own heartbeat counter
@@ -104,48 +146,40 @@ That whole list is what gets gossiped around.
              ◄─merge─►   ◄─merge─►     membership)
 ```
 
-New nodes bootstrap by sending their view to a known **seed** address on
-startup. The seed merges it and replies once with its own (wider) view, so a
-fresh node learns the whole cluster in a single round trip instead of waiting to
-be picked at random.
+New nodes bootstrap by sending their view to a known **seed** address on startup. The seed merges it and replies once with its own wider view, allowing the fresh node to learn about the cluster in a single round trip instead of waiting to be picked randomly.
 
-### The merge rule
+### The Merge Rule
 
-This is the one function everything depends on, and it's kept pure so it can be
-tested exhaustively. For each node id, whichever entry carries the **higher
-heartbeat counter wins** — a higher heartbeat is always fresher information.
+The merge function is kept pure so it can be tested exhaustively. For each node ID, whichever entry carries the **higher heartbeat counter wins** — a higher heartbeat always represents fresher information.
 
-```
+```text
    local view                incoming view              merged
  ┌─────────────┐           ┌─────────────┐          ┌─────────────┐
- │ node-1  hb 5│           │ node-1  hb 7│  ──────►  │ node-1  hb 7│  (theirs newer)
- │ node-2  hb 9│     +     │ node-2  hb 4│  ──────►  │ node-2  hb 9│  (ours newer)
- │ node-3  hb 2│           │ node-4  hb 1│  ──────►  │ node-3  hb 2│  (only we had it)
- └─────────────┘           └─────────────┘           │ node-4  hb 1│  (only they had it)
-                                                      └─────────────┘
+ │ node-1  hb 5│           │ node-1  hb 7│  ──────► │ node-1  hb 7│  (theirs newer)
+ │ node-2  hb 9│     +     │ node-2  hb 4│  ──────► │ node-2  hb 9│  (ours newer)
+ │ node-3  hb 2│           │ node-4  hb 1│  ──────► │ node-3  hb 2│  (only we had it)
+ └─────────────┘           └─────────────┘          │ node-4  hb 1│  (only they had it)
+                                                    └─────────────┘
 ```
 
-Because it's "higher heartbeat wins", the merge is:
+Because it relies solely on `higher heartbeat wins`, the merge is:
+- **Lossless** — No node ID is ever dropped.
+- **Commutative** — Exchange order does not matter.
+- **Idempotent** — Merging the same state twice produces no change.
 
-- **lossless** — no id is ever dropped,
-- **commutative** — order of exchange doesn't matter,
-- **idempotent** — merging the same state twice changes nothing.
+These three properties guarantee **eventual consistency** across the cluster.
 
-Those three properties are what make gossip eventually consistent.
+### Failure Detection
 
-### Failure detection
+Failure detection is fully decentralised and re-derived every round strictly from how long ago each entry was refreshed. Every node ages out its peers independently:
 
-Failure detection is decentralised — it's re-derived on every round purely from
-how long ago each entry was last refreshed. No single node is responsible for
-declaring another dead; each one ages its peers out independently.
-
-```
+```text
                  fresh heartbeat arrives
                  (lastSeen refreshed)
         ┌──────────────────────────────────────┐
-        │                                       │
-        ▼                                       │
-   ┌─────────┐   no update for      ┌───────────┴──┐   no update for   ┌────────┐
+        │                                      │
+        ▼                                      │
+   ┌─────────┐   no update for      ┌──────────┴───┐   no update for   ┌────────┐
    │  ALIVE  │ ── suspectTimeout ──►│  SUSPECTED   │ ── deadTimeout ──►│  DEAD  │
    └─────────┘                      └──────────────┘                   └────────┘
         ▲                                   │
@@ -154,50 +188,42 @@ declaring another dead; each one ages its peers out independently.
                (recovery)
 ```
 
-A node that briefly looks slow can recover: if a fresher heartbeat lands before
-the dead threshold, its `lastSeen` is refreshed and the next sweep sees it as
-alive again.
+If a temporarily slow node sends a fresh heartbeat before hitting the dead threshold, its `lastSeen` timestamp refreshes and the next sweep marks it `alive` again.
 
-### Convergence tracking
+### Convergence Tracking
 
-The visualiser tracks how many gossip rounds it takes for a new fact (a join or
-a death) to reach **every** node, and prints it:
+The visualiser tracks how many gossip rounds it takes for any new fact (a join or a death) to reach **every** node in the cluster:
 
-```
+```text
 node-7 joined, known by all after 2 rounds
 node-5 died, known by all after 1 rounds
 ```
 
-For a well-tuned fanout this stays around log(N) rounds even as the cluster
-grows — which is the whole point of gossip.
+With a well-tuned fanout, convergence scales around $O(\log N)$ rounds even as the cluster grows.
 
-## Project layout
+---
 
+## Project Layout
+
+```text
+├── src/
+│   ├── node/
+│   │   ├── membershipList.ts     # Membership state + pure merge function
+│   │   ├── failureDetector.ts    # alive → suspected → dead based on heartbeat age
+│   │   └── gossipNode.ts         # Main gossip loop: merge + failure detection + transport
+│   ├── transport/
+│   │   └── udpTransport.ts       # Send/receive gossip messages over UDP (dgram)
+│   ├── visualiser/
+│   │   ├── convergenceTracker.ts # "known by all after N rounds" bookkeeping
+│   │   └── termVisualiser.ts     # Raw ANSI live terminal redraws
+│   └── cli.ts                    # Cluster bootstrap + automated join/leave demo
+└── tests/                        # Merge, failure detector, transport, convergence, propagation
 ```
-src/
-├── node/
-│   ├── membershipList.ts     # state + the pure merge function
-│   ├── failureDetector.ts    # alive → suspected → dead, derived from heartbeat age
-│   └── gossipNode.ts         # the gossip loop: merge + failure detection + transport
-├── transport/
-│   └── udpTransport.ts       # send/receive gossip over UDP (dgram)
-├── visualiser/
-│   ├── convergenceTracker.ts # "known by all after N rounds" bookkeeping
-│   └── termVisualiser.ts     # live terminal redraws
-└── cli.ts                    # spins up a cluster + runs the join/leave demo
 
-tests/                        # merge, failure detector, transport, convergence, failure propagation
-```
+---
 
-## Notes & trade-offs
+## Design Notes & Trade-offs
 
-- **Full state, not deltas.** Each round sends the whole membership list. For a
-  10-node cluster that's simpler and obviously correct. Sending only changed
-  entries (delta gossip) scales better but adds bookkeeping that isn't the point
-  here — noted as a possible improvement.
-- **UDP on purpose.** Gossip is designed for unreliable, fire-and-forget
-  transport. Using TCP would add connection management for no benefit and defeat
-  the point. A dropped packet just means the info arrives on the next round.
-- **Raw ANSI for the visualiser** rather than a TUI library — it's not complex
-  enough to justify the dependency.
-```
+- **Full state, not deltas:** Each round transmits the complete membership list. For a 10-node cluster this keeps the implementation simple and verifiably correct. Delta gossip (sending only changed entries) scales better for massive clusters and is a natural next improvement.
+- **UDP on purpose:** Gossip protocols are built for unreliable, fire-and-forget transport. Using TCP would add connection overhead without meaningful benefit — a dropped UDP packet simply gets picked up on the next round.
+- **Raw ANSI visualiser:** Rendering directly with ANSI escape sequences avoids pulling in a heavy TUI dependency for a focused table and log view.

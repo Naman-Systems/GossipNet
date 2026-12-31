@@ -1,3 +1,4 @@
+// Unit tests for the membership merge: higher heartbeats win and merges stay lossless.
 import { describe, expect, it } from 'vitest';
 import {
   createEmptyMembership,

@@ -30,6 +30,18 @@ npm install
 
 ## Run the demo
 
+From the repository root, run:
+
+```bash
+npm install
+npm run cluster
+```
+
+Do not run `npm start` as the first command: it executes the compiled `dist/cli.js`,
+which is created by `npm run build`. During development, `npm run cluster` runs the
+TypeScript entry point directly and requires no separate build step.
+
+
 ```bash
 npm run cluster
 ```
@@ -61,6 +73,17 @@ Example — a faster, smaller cluster that detects failures quickly:
 ```bash
 GOSSIP_NODES=6 GOSSIP_FANOUT=3 GOSSIP_INTERVAL_MS=150 \
 GOSSIP_SUSPECT_TIMEOUT_MS=800 GOSSIP_DEAD_TIMEOUT_MS=2000 npm run cluster
+```
+
+## Build, test, and start workflow
+
+Use this sequence for normal development:
+
+```bash
+npm run typecheck  # Check source and test types without writing files
+npm test           # Run unit and integration tests
+npm run build      # Compile src/ into dist/
+npm start          # Start the compiled demo
 ```
 
 ## Tests

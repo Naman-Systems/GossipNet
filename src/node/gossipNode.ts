@@ -1,3 +1,9 @@
+/*
+ * Gossip node coordinator.
+ *
+ * This module owns one in-process node: its heartbeat, membership state, gossip
+ * timer, peer selection, UDP transport, and seed bootstrap behavior.
+ */
 import { createUdpTransport } from '../transport/udpTransport.js';
 import { applyFailureDetector, type FailureDetectorConfig } from './failureDetector.js';
 import {
@@ -29,6 +35,7 @@ export interface GossipNode {
   stop(): Promise<void>;
 }
 
+// Picks at most `count` unique, currently non-dead peers using random sampling.
 function pickRandomPeers(state: MembershipState, selfId: string, count: number): MemberEntry[] {
   const candidates = toEntryList(state).filter((m) => m.id !== selfId && m.status !== 'dead');
 
@@ -46,6 +53,7 @@ export async function startGossipNode(config: GossipNodeConfig): Promise<GossipN
   let heartbeat = 0;
   let membership: MembershipState = createEmptyMembership();
 
+  // Create the node's UDP socket. Every received snapshot is merged locally.
   const transport = await createUdpTransport(config.port, (message, from) => {
     membership = mergeMembership(membership, message.membership, Date.now());
 
@@ -57,13 +65,16 @@ export async function startGossipNode(config: GossipNodeConfig): Promise<GossipN
     }
   });
 
+  // Publish the OS-assigned UDP port so seed and peer nodes can reach this node.
   const selfAddr: NodeAddress = { address: host, port: transport.port };
   membership = withSelf(membership, config.id, heartbeat, Date.now(), selfAddr);
 
+  // Bootstrap: introduce this node to every configured seed.
   for (const seed of config.seeds ?? []) {
     transport.send(seed, { fromId: config.id, membership });
   }
 
+  // One scheduled gossip round: heartbeat, failure sweep, peer sampling, send.
   const gossipTimer = setInterval(() => {
     heartbeat += 1;
     const now = Date.now();

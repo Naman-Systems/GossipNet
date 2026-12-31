@@ -1,3 +1,9 @@
+/*
+ * UDP transport boundary.
+ *
+ * Gossip messages are JSON-encoded buffers sent through Node's UDP API. This
+ * module is intentionally tolerant of malformed data and packet loss.
+ */
 import dgram from 'node:dgram';
 import type { MembershipState } from '../node/membershipList.js';
 
@@ -13,10 +19,12 @@ export interface RemoteAddress {
   port: number;
 }
 
+// Encodes one gossip snapshot for transmission over UDP.
 export function serializeGossipMessage(message: GossipMessage): Buffer {
   return Buffer.from(JSON.stringify(message), 'utf8');
 }
 
+// Decodes and minimally validates a received gossip snapshot.
 export function deserializeGossipMessage(data: Buffer): GossipMessage {
   const parsed: unknown = JSON.parse(data.toString('utf8'));
 
@@ -43,6 +51,7 @@ export interface UdpTransport {
 export function createUdpTransport(port: number, onMessage: GossipMessageHandler): Promise<UdpTransport> {
   const socket = dgram.createSocket('udp4');
 
+  // UDP receives are fire-and-forget: bad packets are logged by neither node.
   socket.on('message', (data, rinfo) => {
     try {
       const message = deserializeGossipMessage(data);

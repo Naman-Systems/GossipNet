@@ -1,3 +1,9 @@
+/*
+ * Convergence measurement.
+ *
+ * The visualiser counts gossip rounds until a join or death is visible to every
+ * other node. This module records and de-duplicates each of those facts.
+ */
 export type ConvergenceEventKind = 'joined' | 'died';
 
 export interface ConvergenceEvent {
@@ -28,6 +34,7 @@ interface PendingEvent {
   convergedAtRound?: number;
 }
 
+// Returns one tracker owned by the terminal visualiser.
 export function createConvergenceTracker(): ConvergenceTracker {
   const pending = new Map<string, PendingEvent>();
 

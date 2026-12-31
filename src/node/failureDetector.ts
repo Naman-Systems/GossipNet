@@ -1,3 +1,9 @@
+/*
+ * Local failure detector.
+ *
+ * This module derives alive/suspected/dead status from wall-clock age. It does
+ * not contact peers directly or declare failure in a centralized location.
+ */
 import type { MembershipState, NodeStatus } from './membershipList.js';
 
 export interface FailureDetectorConfig {
@@ -19,6 +25,7 @@ export function applyFailureDetector(
   now: number,
   config: FailureDetectorConfig,
 ): MembershipState {
+  // Copy-on-write: keep the original reference when no status has changed.
   let next: MembershipState = state;
 
   for (const member of Object.values(state)) {

@@ -1,3 +1,10 @@
+/*
+ * Application entry point.
+ *
+ * This file starts the demo cluster, schedules the join and leave demonstrations,
+ * and handles Ctrl+C shutdown. It is the best place to start when learning how
+ * the project executes from top to bottom.
+ */
 import { startGossipNode, type GossipNode } from './node/gossipNode.js';
 import { startVisualiser } from './visualiser/termVisualiser.js';
 
@@ -12,6 +19,7 @@ const LEAVE_DEMO_AT_MS = 6000;
 
 const FAILURE_DETECTOR = { suspectTimeoutMs: SUSPECT_TIMEOUT_MS, deadTimeoutMs: DEAD_TIMEOUT_MS };
 
+// Wraps the shared node configuration. Passing seeds makes this a joining node.
 async function spawnNode(id: string, seeds?: GossipNode['address'][]): Promise<GossipNode> {
   return startGossipNode({
     id,
@@ -23,6 +31,7 @@ async function spawnNode(id: string, seeds?: GossipNode['address'][]): Promise<G
   });
 }
 
+// Creates the initial cluster. The first node is the seed for all later nodes.
 async function startCluster(count: number): Promise<GossipNode[]> {
   const first = await spawnNode('node-0');
   const nodes = [first];
@@ -34,6 +43,7 @@ async function startCluster(count: number): Promise<GossipNode[]> {
   return nodes;
 }
 
+// Runs the complete demo: initial cluster, live UI, joining node, leaving node.
 async function main(): Promise<void> {
   const nodes = await startCluster(NODE_COUNT);
   const visualiser = startVisualiser({ nodes, gossipIntervalMs: GOSSIP_INTERVAL_MS });

@@ -1,3 +1,4 @@
+// Integration test proving that a newly joined node spreads through the live cluster.
 import { afterEach, describe, expect, it } from 'vitest';
 import { startGossipNode, type GossipNode, type GossipNodeConfig } from '../src/node/gossipNode.js';
 

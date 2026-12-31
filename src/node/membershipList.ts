@@ -1,3 +1,10 @@
+/*
+ * Membership state and merge rules.
+ *
+ * Each node owns an independent view of the cluster. This module keeps that
+ * view as a record keyed by node ID and defines the pure operation used to
+ * combine two views. A member's heartbeat is the version/freshness key.
+ */
 export type NodeStatus = 'alive' | 'suspected' | 'dead';
 
 export interface NodeAddress {
@@ -17,10 +24,12 @@ export interface MemberEntry {
 
 export type MembershipState = Record<string, MemberEntry>;
 
+// Starts a node with no learned cluster members.
 export function createEmptyMembership(): MembershipState {
   return {};
 }
 
+// Replaces or refreshes the node's own entry, including its heartbeat.
 export function withSelf(
   state: MembershipState,
   selfId: string,
@@ -65,6 +74,7 @@ export function mergeMembership(
   return merged;
 }
 
+// Converts the record into an array for peer sampling and UI sorting.
 export function toEntryList(state: MembershipState): MemberEntry[] {
   return Object.values(state);
 }

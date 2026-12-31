@@ -1,3 +1,4 @@
+// Unit tests for the alive/suspected/dead state derivation and recovery behavior.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyFailureDetector } from '../src/node/failureDetector.js';
 import type { MembershipState } from '../src/node/membershipList.js';

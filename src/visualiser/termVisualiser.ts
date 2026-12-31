@@ -1,3 +1,9 @@
+/*
+ * Terminal presentation layer.
+ *
+ * This file reads node membership snapshots and redraws the terminal with ANSI
+ * escape sequences. It does not participate in gossip or membership decisions.
+ */
 import type { GossipNode } from '../node/gossipNode.js';
 import { createConvergenceTracker } from './convergenceTracker.js';
 
@@ -27,6 +33,7 @@ export function startVisualiser(options: VisualiserOptions): Visualiser {
     return Math.floor((Date.now() - startedAt) / gossipIntervalMs);
   }
 
+  // Compare the first node view against every observer to measure convergence.
   function trackConvergence(round: number): void {
     const allKnownIds = new Set<string>();
     for (const node of nodes) {
@@ -52,6 +59,7 @@ export function startVisualiser(options: VisualiserOptions): Visualiser {
     }
   }
 
+  // Builds one sortable, human-readable membership table for the viewer node.
   function renderMembershipTable(viewer: GossipNode): string[] {
     const members = Object.values(viewer.getMembership()).sort((a, b) => a.id.localeCompare(b.id));
 
@@ -63,6 +71,7 @@ export function startVisualiser(options: VisualiserOptions): Visualiser {
     return lines;
   }
 
+  // Redraws the complete screen; the visualiser owns only display state.
   function render(): void {
     const round = currentRound();
     trackConvergence(round);

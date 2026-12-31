@@ -1,3 +1,4 @@
+// Unit and socket tests for gossip-message encoding and real localhost UDP delivery.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createUdpTransport,

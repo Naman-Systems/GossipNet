@@ -1,3 +1,4 @@
+// Integration tests using real gossip nodes to verify failure propagation and recovery.
 import { afterEach, describe, expect, it } from 'vitest';
 import { startGossipNode, type GossipNode, type GossipNodeConfig } from '../src/node/gossipNode.js';
 
